@@ -1,0 +1,14 @@
+{
+  "id": "org.local.couch",
+  "version": "0.2.0",
+  "vendor": "Local",
+  "type": "web",
+  "main": "index.html",
+  "title": "couch",
+  "icon": "icon.png",
+  "largeIcon": "icon.png",
+  "bgColor": "#1C3A31",
+  "splashBackground": "icon.png",
+  "noSplashOnLaunch": true,
+  "disableBackHistoryAPI": false
+}

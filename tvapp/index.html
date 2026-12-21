@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>couch</title>
+<style>
+  @font-face { font-family: "CWord"; src: local("Miso Bold"), local("Miso-Bold"), url("file:///usr/share/fonts/Miso-Bold.ttf"); }
+  @font-face { font-family: "CText"; src: local("LG Display Regular"), local("LG Display-Regular"), url("file:///usr/share/fonts/LG_Display-Regular.ttf"); }
+  @font-face { font-family: "CLight"; src: local("LG Display Light"), local("LG Display-Light"), url("file:///usr/share/fonts/LG_Display-Light.ttf"); }
+  @font-face { font-family: "CMono"; src: local("Droid Sans Mono"), url("file:///usr/share/fonts/DroidSansMono.ttf"); }
+
+  html, body { margin: 0; padding: 0; width: 1280px; height: 720px; overflow: hidden; }
+  body {
+    background: #1C3A31;
+    background-image: -webkit-radial-gradient(50% 0%, circle, #2A5146 0%, #1C3A31 55%, #16302A 100%);
+    color: #EFE4CC; font-family: "CText", sans-serif; -webkit-font-smoothing: antialiased;
+    position: relative;
+  }
+
+  /* header */
+  #mark { position: absolute; left: 56px; top: 26px; font-family: "CWord"; font-size: 72px; line-height: 72px; letter-spacing: -1px; }
+  #tag { position: absolute; left: 60px; top: 100px; font-family: "CLight"; font-size: 21px; color: #A9C9B5; }
+  #tag b { font-family: "CText"; font-weight: normal; color: #EFE4CC; }
+  #meters { position: absolute; right: 56px; top: 38px; display: -webkit-flex; display: flex; }
+  .m { margin-left: 44px; text-align: right; }
+  .m .v { font-family: "CWord"; font-size: 40px; line-height: 40px; }
+  .m .v small { font-size: 22px; color: #A9C9B5; margin-left: 3px; }
+  .m .k { font-family: "CLight"; font-size: 17px; color: #A9C9B5; margin-top: 4px; }
+  #offline { display: none; color: #F2A0A8; }
+  body.off #offline { display: inline; }
+  body.off #live { display: none; }
+
+  /* live feed */
+  #feed {
+    position: absolute; left: 56px; top: 146px; width: 1168px; height: 290px;
+    background: rgba(10, 24, 20, 0.55); border-radius: 18px; overflow: hidden;
+  }
+  #feedin { position: absolute; left: 26px; right: 26px; bottom: 18px; font-family: "CMono"; font-size: 18px; line-height: 26px; }
+  .ln { white-space: pre; overflow: hidden; text-overflow: ellipsis; color: rgba(239, 228, 204, 0.82); }
+  .ln .who { display: inline-block; width: 118px; color: #E2A438; }
+  .ln.cmd { color: #FFF6E2; }
+  .ln.cmd .t:before { content: "$ "; color: #A9C9B5; }
+  .ln.err { color: #F2A0A8; }
+  .ln.sys { color: #A9C9B5; }
+  .ln.exit { color: rgba(169, 201, 181, 0.6); }
+  .ln.fresh { -webkit-animation: rise .35s ease-out; }
+  @-webkit-keyframes rise { from { opacity: 0; -webkit-transform: translateY(10px); } to { opacity: 1; -webkit-transform: none; } }
+  #feedempty { position: absolute; left: 26px; top: 22px; font-family: "CMono"; font-size: 18px; color: rgba(169, 201, 181, 0.7); }
+
+  /* the couch */
+  #sofa { position: absolute; left: 92px; top: 468px; width: 1096px; height: 236px; }
+  #back { position: absolute; left: 58px; right: 58px; top: 0; height: 170px; background: #5E3A57; border-radius: 34px 34px 10px 10px; box-shadow: inset 0 -18px 30px rgba(0,0,0,.18); }
+  .arm { position: absolute; top: 64px; width: 96px; height: 146px; background: #4C2C46; border-radius: 30px 30px 12px 12px; box-shadow: inset 0 10px 18px rgba(255,255,255,.05); }
+  #armL { left: 0; } #armR { right: 0; }
+  #seat { position: absolute; left: 70px; right: 70px; top: 178px; height: 34px; background: #4C2C46; border-radius: 6px 6px 14px 14px; }
+  .leg { position: absolute; top: 210px; width: 22px; height: 24px; background: #2E2118; border-radius: 0 0 5px 5px; }
+  #cushions { position: absolute; left: 112px; right: 112px; top: 36px; height: 144px; display: -webkit-flex; display: flex; -webkit-justify-content: center; justify-content: center; -webkit-align-items: flex-end; align-items: flex-end; }
+  #empty { position: absolute; left: 0; right: 0; top: 78px; text-align: center; font-family: "CLight"; font-size: 24px; color: #D9C3D3; }
+  #empty code { font-family: "CMono"; font-size: 21px; color: #FFF6E2; }
+
+  .cu {
+    position: relative; margin: 0 6px; width: 200px; height: 140px; box-sizing: border-box; padding: 14px 16px 0;
+    background: #7B5172; border-radius: 22px 22px 14px 14px;
+    box-shadow: inset 0 -12px 20px rgba(0,0,0,.16), inset 0 6px 10px rgba(255,255,255,.07);
+    -webkit-transform-origin: 50% 100%; transform-origin: 50% 100%;
+    -webkit-transition: width .3s ease, opacity .35s ease, -webkit-transform .35s ease;
+  }
+  .cu.drop { -webkit-animation: drop .55s cubic-bezier(.3,1.5,.6,1); }
+  @-webkit-keyframes drop { 0% { -webkit-transform: translateY(-260px); opacity: 0; } 60% { opacity: 1; } 100% { -webkit-transform: none; } }
+  .cu.gone { opacity: 0; -webkit-transform: scale(.6) translateY(30px); }
+  .cu.running { -webkit-animation: breathe 1.4s ease-in-out infinite; }
+  @-webkit-keyframes breathe { 0%,100% { -webkit-transform: scaleY(1); } 50% { -webkit-transform: scaleY(1.045); } }
+  .cu.paused { background: #6D6A86; }
+  .cu.paused:after { content: ""; position: absolute; left: 0; top: 0; right: 0; bottom: 0; border-radius: inherit; background: rgba(190, 215, 240, .16); }
+  .cu.stopped { background: #5A4257; opacity: .55; }
+  .cu.stopped .dot { background: transparent; border: 1px solid #D9C3D3; width: 7px; height: 7px; }
+  .cu .nm { font-family: "CWord"; font-size: 32px; line-height: 32px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cu .st { font-size: 16px; color: #E9D5E3; margin-top: 4px; white-space: nowrap; }
+  .cu .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #A9C9B5; margin-right: 7px; vertical-align: 1px; }
+  .cu.running .dot { background: #E2A438; box-shadow: 0 0 10px #E2A438; }
+  .cu.paused .dot { background: #BCD7F0; }
+  .cu .bar { height: 6px; border-radius: 3px; background: rgba(255,255,255,.16); margin-top: 14px; overflow: hidden; }
+  .cu .bar i { display: block; height: 100%; width: 0; background: #EFE4CC; border-radius: 3px; -webkit-transition: width .5s ease; }
+  .cu .mem { font-family: "CMono"; font-size: 14px; color: #E9D5E3; margin-top: 7px; white-space: nowrap; }
+  .cu.narrow { padding: 12px 10px 0; }
+  .cu.narrow .nm { font-size: 24px; line-height: 26px; }
+  .cu.narrow .st, .cu.narrow .mem { font-size: 13px; }
+</style>
+</head>
+<body>
+  <div id="mark">couch</div>
+  <div id="tag">Sandboxes for agents, hosted in <b>one region: my living room</b></div>
+  <div id="meters">
+    <div class="m"><div class="v" id="vBoxes">0</div><div class="k">sandboxes</div></div>
+    <div class="m"><div class="v" id="vCpu">0<small>%</small></div><div class="k" id="kCpu">cpu</div></div>
+    <div class="m"><div class="v" id="vMem">0<small>MB</small></div><div class="k" id="kMem">free memory</div></div>
+    <div class="m"><div class="v" id="vClock">--:--</div><div class="k"><span id="live"></span><span id="offline">region offline</span></div></div>
+  </div>
+
+  <div id="feed"><div id="feedempty">waiting for an agent…</div><div id="feedin"></div></div>
+
+  <div id="sofa">
+    <div id="back"></div>
+    <div class="arm" id="armL"></div><div class="arm" id="armR"></div>
+    <div id="seat"></div>
+    <div class="leg" style="left:96px"></div><div class="leg" style="right:96px"></div>
+    <div id="cushions"></div>
+    <div id="empty">The couch is empty. Run <code>couch create</code></div>
+  </div>
+
+<script>
+(function () {
+  var API = 'http://127.0.0.1:7070/v1/stats';
+  var $ = function (id) { return document.getElementById(id); };
+  var cush = {};         // id -> element
+  var lastSeq = 0, lines = [];
+  var ansi = /\x1b\[[0-9;?]*[A-Za-z]/g;
+  var MAXL = 10;
+
+  function esc(s) { return String(s).replace(/[&<>]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]; }); }
+  function mb(b) { return b < 1048576 ? Math.max(1, Math.round(b / 1024)) + ' KB' : (b / 1048576).toFixed(1) + ' MB'; }
+  function pad(n) { return n < 10 ? '0' + n : '' + n; }
+
+  function clock() {
+    var d = new Date(), h = d.getHours() % 12 || 12;
+    $('vClock').innerHTML = h + ':' + pad(d.getMinutes());
+  }
+
+  function renderFeed(feed) {
+    var added = 0;
+    // daemon restarted (sequence went backwards or feed emptied): start the feed over
+    var top = feed.length ? feed[feed.length - 1].s : 0;
+    if (top < lastSeq) {
+      lastSeq = 0; lines = [];
+      $('feedin').innerHTML = ''; $('feedempty').style.display = 'block';
+    }
+    for (var i = 0; i < feed.length; i++) {
+      var f = feed[i];
+      if (f.s <= lastSeq) continue;
+      lastSeq = f.s; added++;
+      var t = f.l.replace(ansi, '').replace(/\r/g, '');
+      if (f.k === 'out' && !t.trim()) continue;
+      lines.push('<div class="ln ' + f.k + ' fresh"><span class="who">' + esc(f.b) + '</span><span class="t">' + esc(t) + '</span></div>');
+    }
+    if (!added) return;
+    if (lines.length > MAXL) lines = lines.slice(lines.length - MAXL);
+    $('feedin').innerHTML = lines.join('');
+    $('feedempty').style.display = lines.length ? 'none' : 'block';
+    // only the newest lines animate
+    var nodes = $('feedin').childNodes, keep = Math.min(added, nodes.length);
+    for (var j = 0; j < nodes.length - keep; j++) nodes[j].className = nodes[j].className.replace(' fresh', '');
+  }
+
+  function cushion(b) {
+    var el = document.createElement('div');
+    el.className = 'cu drop';
+    el.innerHTML = '<div class="nm"></div><div class="st"><span class="dot"></span><span class="s"></span></div><div class="bar"><i></i></div><div class="mem"></div>';
+    $('cushions').appendChild(el);
+    setTimeout(function () { el.className = el.className.replace(' drop', ''); }, 600);
+    return el;
+  }
+
+  function renderBoxes(list) {
+    var seen = {}, n = list.length;
+    var w = n ? Math.min(210, Math.floor((872 - 12 * n) / n)) : 210;
+    for (var i = 0; i < n; i++) {
+      var b = list[i]; seen[b.id] = 1;
+      var el = cush[b.id] || (cush[b.id] = cushion(b));
+      var drop = el.className.indexOf('drop') >= 0 ? ' drop' : '';
+      el.className = 'cu ' + b.status + (w < 150 ? ' narrow' : '') + drop;
+      el.style.width = w + 'px';
+      el.querySelector('.nm').textContent = b.name;
+      var s = b.status === 'running' ? 'running' + (b.cpu_pct >= 1 ? ' · ' + Math.round(b.cpu_pct) + '%' : '')
+            : b.status === 'stopped' ? 'stopped' : b.status === 'paused' ? 'paused' : 'idle';
+      el.querySelector('.s').textContent = s;
+      var used = b.mem_used / 1048576;
+      el.querySelector('.bar i').style.width = Math.min(100, used / b.mem_mb * 100) + '%';
+      el.querySelector('.mem').textContent = b.status === 'stopped'
+        ? mb(b.saved_bytes || 0) + ' saved on the tv'
+        : (used < 10 ? used.toFixed(1) : Math.round(used)) + ' / ' + b.mem_mb + ' MB';
+    }
+    for (var id in cush) {
+      if (seen[id]) continue;
+      (function (el) {
+        el.className += ' gone';
+        setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 400);
+      })(cush[id]);
+      delete cush[id];
+    }
+    $('empty').style.display = n ? 'none' : 'block';
+    $('vBoxes').innerHTML = n;
+  }
+
+  function poll() {
+    var x = new XMLHttpRequest();
+    x.open('GET', API, true);
+    x.timeout = 3000;
+    x.onload = function () {
+      var s;
+      try { s = JSON.parse(x.responseText); } catch (e) { return; }
+      document.body.className = '';
+      $('vCpu').innerHTML = Math.round(s.host.cpu_pct) + '<small>%</small>';
+      $('vMem').innerHTML = Math.round(s.host.mem_avail / 1048576) + '<small>MB</small>';
+      $('kMem').innerHTML = 'free of ' + Math.round(s.host.mem_total / 1048576) + ' MB';
+      $('kCpu').innerHTML = 'cpu, ' + s.host.cores + ' cores';
+      $('live').innerHTML = esc(s.host.model || '');
+      renderBoxes(s.sandboxes || []);
+      renderFeed(s.feed || []);
+    };
+    x.onerror = x.ontimeout = function () { document.body.className = 'off'; };
+    x.send();
+  }
+
+  clock(); setInterval(clock, 5000);
+  poll(); setInterval(poll, 600);
+})();
+</script>
+</body>
+</html>

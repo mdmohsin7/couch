@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>couch: sandboxes for agents, hosted on your TV</title>
+<meta name="description" content="couch turns a rooted LG webOS TV into a sandbox host for AI agents. Fork, snapshot, stop and resume sandboxes in milliseconds. One region: your living room.">
+<meta property="og:title" content="couch: sandboxes for agents, hosted on your TV">
+<meta property="og:description" content="Turn a rooted LG TV into a sandbox host for your agents. One region: your living room.">
+<meta property="og:image" content="assets/tv.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT,WONK@9..144,300..800,0..100,0..1&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --room: #1C3A31;      /* green velvet wall */
+    --room-deep: #142B24;
+    --room-lit: #2A5146;
+    --plum: #5E3A57;      /* the sofa */
+    --plum-dark: #4C2C46;
+    --cushion: #7B5172;
+    --mustard: #E2A438;
+    --cream: #EFE4CC;
+    --sage: #A9C9B5;
+    --rose: #F2A0A8;
+    --wood: #2E2118;
+    --display: "Fraunces", Georgia, serif;
+    --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; color: var(--cream);
+    background: radial-gradient(ellipse 80% 900px at 62% 0%, var(--room-lit) 0%, transparent 70%) no-repeat, var(--room);
+    font-family: var(--display); font-variation-settings: "SOFT" 50, "WONK" 0, "opsz" 14;
+    font-size: 19px; line-height: 1.6; -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--mustard); text-underline-offset: 3px; }
+  a:focus-visible, button:focus-visible { outline: 2px solid var(--mustard); outline-offset: 3px; border-radius: 4px; }
+  code, pre, kbd { font-family: var(--mono); }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 28px; }
+
+  /* top bar */
+  .topbar { display: flex; align-items: center; justify-content: space-between; padding-top: 26px; padding-bottom: 26px; }
+  .mark { font-size: 34px; font-weight: 700; letter-spacing: -0.02em; color: var(--cream); text-decoration: none; font-variation-settings: "SOFT" 100, "WONK" 1, "opsz" 144; }
+  .topbar nav a { margin-left: 26px; color: var(--sage); text-decoration: none; font-size: 17px; }
+  .topbar nav a:hover { color: var(--cream); }
+
+  /* hero */
+  .hero { padding: 20px 0 40px; }
+  .hero .wrap { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 56px; align-items: center; }
+  .hero h1 {
+    font-size: clamp(44px, 5.4vw, 78px); line-height: 0.98; letter-spacing: -0.035em; font-weight: 650;
+    margin: 0 0 24px; font-variation-settings: "SOFT" 100, "WONK" 1, "opsz" 144;
+  }
+  .hero .lede { font-size: 20px; color: #E2D6BC; margin: 0 0 32px; font-weight: 350; }
+  .cta { display: flex; flex-direction: column; gap: 16px; align-items: flex-start; }
+  .cmd {
+    display: flex; align-items: center; gap: 14px; background: var(--room-deep); border-radius: 14px;
+    padding: 14px 14px 14px 20px; font-family: var(--mono); font-size: 15px; color: var(--cream); max-width: 100%;
+  }
+  .cmd span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cmd span::before { content: "$ "; color: var(--sage); }
+  .copy {
+    font: 600 14px var(--display); background: var(--mustard); color: #2B1E10; border: 0; border-radius: 9px;
+    padding: 8px 14px; cursor: pointer; flex: none;
+  }
+  .ghost { color: var(--cream); font-size: 17px; }
+
+  /* the stage: terminal + tv */
+  .stage { position: relative; padding-bottom: 150px; }
+  .term {
+    position: absolute; left: -48px; bottom: 0; width: 58%; z-index: 2;
+    background: rgba(15, 33, 27, .97); border-radius: 14px; padding: 14px 16px 16px; font-family: var(--mono); font-size: 12.5px;
+    line-height: 1.65; height: 196px; overflow: hidden; box-shadow: 0 24px 50px rgba(0,0,0,.45);
+    border: 1px solid rgba(169,201,181,.14);
+  }
+  .term .dots { display: flex; gap: 7px; margin-bottom: 10px; }
+  .term .dots i { width: 11px; height: 11px; border-radius: 50%; background: #2C4A40; }
+  .term .l { white-space: pre-wrap; word-break: break-word; color: rgba(239,228,204,.82); }
+  .term .l.in { color: #FFF6E2; }
+  .term .l.in::before { content: "$ "; color: var(--sage); }
+  .term .l.dim { color: rgba(169,201,181,.7); }
+  .caret { display: inline-block; width: 8px; height: 1.1em; background: var(--mustard); vertical-align: -3px; animation: blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  .tv { position: relative; }
+  .bezel { background: #0B0B0C; border-radius: 14px; padding: 12px 12px 14px; box-shadow: 0 40px 80px rgba(0,0,0,.35); }
+  .screen { position: relative; aspect-ratio: 16 / 9; border-radius: 4px; overflow: hidden; }
+  .stand { width: 34%; height: 16px; margin: 0 auto; background: linear-gradient(#1a1a1c, #0b0b0c); clip-path: polygon(12% 0, 88% 0, 100% 100%, 0 100%); }
+  .tvlabel { text-align: right; color: var(--sage); font-size: 15px; margin: 14px 0 0; font-style: italic; }
+
+  /* the TV's UI, drawn at 1280x720 then scaled to fit */
+  .ui { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; transform-origin: 0 0;
+        background: radial-gradient(circle at 50% 0%, #2A5146 0%, #1C3A31 55%, #16302A 100%); font-family: var(--display); color: var(--cream); }
+  .ui .t-mark { position: absolute; left: 56px; top: 30px; font-size: 70px; font-weight: 700; letter-spacing: -1px; font-variation-settings: "SOFT" 100, "WONK" 1, "opsz" 144; line-height: 1; }
+  .ui .t-tag { position: absolute; left: 60px; top: 108px; font-size: 21px; color: var(--sage); font-weight: 350; }
+  .ui .t-tag b { color: var(--cream); font-weight: 500; }
+  .ui .t-meters { position: absolute; right: 56px; top: 40px; display: flex; gap: 46px; text-align: right; }
+  .ui .t-meters .v { font-size: 40px; font-weight: 650; line-height: 1; }
+  .ui .t-meters .v small { font-size: 21px; color: var(--sage); margin-left: 3px; }
+  .ui .t-meters .k { font-size: 17px; color: var(--sage); margin-top: 6px; }
+  .ui .t-feed { position: absolute; left: 56px; top: 150px; width: 1168px; height: 290px; background: rgba(10,24,20,.55); border-radius: 18px; overflow: hidden; }
+  .ui .t-feed .in { position: absolute; left: 26px; right: 26px; bottom: 18px; font-family: var(--mono); font-size: 19px; line-height: 27px; }
+  .ui .fl { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: rgba(239,228,204,.82); animation: rise .35s ease-out; }
+  .ui .fl b { display: inline-block; width: 128px; color: var(--mustard); font-weight: 400; }
+  .ui .fl.fc { color: #FFF6E2; } .ui .fl.fc span::before { content: "$ "; color: var(--sage); }
+  .ui .fl.sys { color: var(--sage); }
+  @keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+  .ui .sofa { position: absolute; left: 92px; top: 468px; width: 1096px; height: 236px; }
+  .ui .back { position: absolute; left: 58px; right: 58px; top: 0; height: 170px; background: var(--plum); border-radius: 34px 34px 10px 10px; box-shadow: inset 0 -18px 30px rgba(0,0,0,.18); }
+  .ui .arm { position: absolute; top: 64px; width: 96px; height: 146px; background: var(--plum-dark); border-radius: 30px 30px 12px 12px; }
+  .ui .arm.l { left: 0; } .ui .arm.r { right: 0; }
+  .ui .seat { position: absolute; left: 70px; right: 70px; top: 178px; height: 34px; background: var(--plum-dark); border-radius: 6px 6px 14px 14px; }
+  .ui .leg { position: absolute; top: 210px; width: 22px; height: 24px; background: var(--wood); border-radius: 0 0 5px 5px; }
+  .ui .cushions { position: absolute; left: 112px; right: 112px; top: 36px; height: 144px; display: flex; justify-content: center; align-items: flex-end; gap: 12px; }
+  .ui .empty { position: absolute; left: 0; right: 0; top: 80px; text-align: center; font-size: 24px; color: #D9C3D3; font-weight: 350; }
+  .ui .empty code { color: #FFF6E2; font-size: 21px; }
+  .ui .cu { position: relative; width: 210px; height: 140px; padding: 14px 16px 0; background: var(--cushion); border-radius: 22px 22px 14px 14px;
+            box-shadow: inset 0 -12px 20px rgba(0,0,0,.16), inset 0 6px 10px rgba(255,255,255,.07); transform-origin: 50% 100%; transition: opacity .4s, background .4s; }
+  .ui .cu.drop { animation: drop .6s cubic-bezier(.3,1.5,.6,1); }
+  @keyframes drop { 0% { transform: translateY(-280px); opacity: 0; } 60% { opacity: 1; } 100% { transform: none; } }
+  .ui .cu.running { animation: breathe 1.4s ease-in-out infinite; }
+  @keyframes breathe { 50% { transform: scaleY(1.045); } }
+  .ui .cu.stopped { background: #5A4257; opacity: .55; }
+  .ui .cu .nm { font-size: 32px; font-weight: 650; line-height: 1.05; white-space: nowrap; }
+  .ui .cu .st { font-size: 16px; color: #E9D5E3; margin-top: 6px; }
+  .ui .cu .st i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--sage); margin-right: 7px; vertical-align: 1px; }
+  .ui .cu.running .st i { background: var(--mustard); box-shadow: 0 0 10px var(--mustard); }
+  .ui .cu.stopped .st i { background: transparent; border: 1px solid #D9C3D3; }
+  .ui .cu .bar { height: 6px; border-radius: 3px; background: rgba(255,255,255,.16); margin-top: 14px; overflow: hidden; }
+  .ui .cu .bar i { display: block; height: 100%; width: 8%; background: var(--cream); transition: width .6s; }
+  .ui .cu .mem { font-family: var(--mono); font-size: 14px; color: #E9D5E3; margin-top: 8px; }
+
+  /* sections */
+  section { padding: 90px 0; }
+  h2 { font-size: clamp(34px, 4.6vw, 54px); line-height: 1.05; letter-spacing: -0.025em; font-weight: 600; margin: 0 0 22px; font-variation-settings: "SOFT" 100, "WONK" 1, "opsz" 144; max-width: 18ch; }
+  .intro { font-size: 21px; color: #E2D6BC; max-width: 36em; margin: 0 0 44px; font-weight: 350; }
+
+  /* plan */
+  .plan-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px; align-items: center; }
+  .plan { background: var(--cream); color: #2A221A; border-radius: 28px; padding: 38px 40px 34px; box-shadow: 0 30px 60px rgba(0,0,0,.25); max-width: 440px; justify-self: end; width: 100%; }
+  .plan h3 { margin: 0; font-size: 28px; font-weight: 600; font-variation-settings: "SOFT" 100, "WONK" 1, "opsz" 72; }
+  .plan .price { font-size: 64px; font-weight: 700; letter-spacing: -0.03em; line-height: 1; margin: 18px 0 4px; font-variation-settings: "SOFT" 100, "opsz" 144; }
+  .plan .price small { font-size: 22px; font-weight: 400; letter-spacing: 0; color: #6B5D4B; }
+  .plan .fine { color: #6B5D4B; font-size: 16px; margin: 0 0 22px; font-style: italic; }
+  .plan ul { list-style: none; margin: 0; padding: 0; border-top: 1px solid #D8CBB0; }
+  .plan li { display: flex; justify-content: space-between; gap: 16px; padding: 11px 0; border-bottom: 1px solid #D8CBB0; font-size: 17px; }
+  .plan li span:last-child { font-weight: 600; text-align: right; }
+  .plan .buy { display: block; margin-top: 24px; background: var(--plum); color: var(--cream); text-align: center; text-decoration: none; padding: 14px; border-radius: 14px; font-weight: 600; }
+  .plan .buy:hover { background: var(--plum-dark); }
+
+  /* commands */
+  .cmds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; }
+  .c { background: var(--room-deep); border-radius: 18px; padding: 24px 26px; }
+  .c h3 { margin: 0 0 6px; font-size: 23px; font-weight: 600; font-variation-settings: "SOFT" 100, "WONK" 1, "opsz" 72; }
+  .c p { margin: 0 0 16px; color: #D9CDB2; font-size: 17px; }
+  .c pre { margin: 0; font-size: 13.5px; line-height: 1.7; white-space: pre-wrap; color: rgba(239,228,204,.85); }
+  .c pre .p { color: #FFF6E2; } .c pre .p::before { content: "$ "; color: var(--sage); }
+  .c pre .o { color: var(--sage); }
+  .c.wide { grid-column: 1 / -1; }
+
+  /* real thing */
+  .real { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 48px; align-items: center; }
+  .real figure { margin: 0; }
+  .real img { width: 100%; height: auto; display: block; border-radius: 10px; box-shadow: 0 30px 60px rgba(0,0,0,.3); border: 10px solid #0B0B0C; }
+  .real figcaption { color: var(--sage); font-size: 15px; margin-top: 12px; font-style: italic; }
+  .facts { margin: 0; padding: 0; list-style: none; }
+  .facts li { padding: 14px 0; border-bottom: 1px solid rgba(169,201,181,.2); font-size: 18px; }
+  .facts li strong { color: var(--mustard); font-weight: 600; }
+
+  /* honest */
+  .honest { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 44px; }
+  .honest div { border-left: 3px solid var(--plum); padding: 4px 0 4px 20px; }
+  .honest h3 { margin: 0 0 4px; font-size: 21px; font-weight: 600; }
+  .honest p { margin: 0; color: #D9CDB2; font-size: 17px; }
+
+  /* install */
+  .steps { counter-reset: s; display: grid; gap: 26px; max-width: 880px; }
+  .step { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 18px; }
+  .step::before { counter-increment: s; content: counter(s); width: 44px; height: 44px; border-radius: 50%; background: var(--plum); color: var(--cream);
+                  display: grid; place-items: center; font-size: 21px; font-weight: 650; }
+  .step h3 { margin: 6px 0 8px; font-size: 22px; font-weight: 600; }
+  .step p { margin: 0 0 12px; color: #D9CDB2; font-size: 17px; }
+  .step pre { margin: 0; background: var(--room-deep); border-radius: 12px; padding: 14px 18px; font-size: 14px; white-space: pre-wrap; word-break: break-all; color: var(--cream); }
+  .step pre .p::before { content: "$ "; color: var(--sage); }
+  .compat { margin-top: 40px; color: #D9CDB2; font-size: 17px; max-width: 46em; }
+
+  footer { padding: 50px 0 70px; color: var(--sage); font-size: 16px; border-top: 1px solid rgba(169,201,181,.15); }
+  footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 14px; }
+
+  @media (max-width: 1060px) {
+    .hero .wrap, .plan-row, .real { grid-template-columns: minmax(0, 1fr); }
+    .hero { padding-bottom: 70px; }
+    .stage { padding-bottom: 0; }
+    .term { position: static; width: auto; margin-top: 22px; height: 196px; }
+    .tvlabel { text-align: center; }
+    .plan { justify-self: start; }
+    .cmds, .honest { grid-template-columns: minmax(0, 1fr); }
+    section { padding: 64px 0; }
+    .topbar nav a:not(:last-child) { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+    html { scroll-behavior: auto; }
+  }
+</style>
+</head>
+<body>
+
+<header class="wrap topbar">
+  <a class="mark" href="#">couch</a>
+  <nav>
+    <a href="#plan">Pricing</a>
+    <a href="#how">How it works</a>
+    <a href="#install">Install</a>
+    <a href="https://github.com/mdmohsin7/couch">GitHub</a>
+  </nav>
+</header>
+
+<main>
+<div class="hero">
+  <div class="wrap">
+    <div>
+    <h1>Sandboxes for agents, hosted on your TV.</h1>
+    <p class="lede">couch turns a rooted LG TV into a place where your agents run code. Create, fork, snapshot and resume sandboxes in milliseconds, on two ARM cores from 2016. One region: your living room.</p>
+    <div class="cta">
+      <div class="cmd"><span id="installCmd">curl -fsSL https://raw.githubusercontent.com/mdmohsin7/couch/main/install.sh | sh</span><button class="copy" data-copy="installCmd">Copy</button></div>
+      <a class="ghost" href="https://github.com/mdmohsin7/couch">Read the code on GitHub</a>
+    </div>
+    </div>
+
+    <div class="stage" aria-label="Demo: commands typed on a laptop appear as cushions on the TV">
+      <div class="tv">
+        <div class="bezel"><div class="screen" id="screen">
+          <div class="ui" id="ui">
+            <div class="t-mark">couch</div>
+            <div class="t-tag">Sandboxes for agents, hosted in <b>one region: my living room</b></div>
+            <div class="t-meters">
+              <div><div class="v" id="mBoxes">0</div><div class="k">sandboxes</div></div>
+              <div><div class="v" id="mCpu">9<small>%</small></div><div class="k">cpu, 2 cores</div></div>
+              <div><div class="v" id="mMem">301<small>MB</small></div><div class="k">free of 677 MB</div></div>
+            </div>
+            <div class="t-feed"><div class="in" id="feed"></div></div>
+            <div class="sofa">
+              <div class="back"></div><div class="arm l"></div><div class="arm r"></div><div class="seat"></div>
+              <div class="leg" style="left:96px"></div><div class="leg" style="right:96px"></div>
+              <div class="cushions" id="cushions"></div>
+              <div class="empty" id="empty">The couch is empty. Run <code>couch create</code></div>
+            </div>
+          </div>
+        </div></div>
+        <div class="stand"></div>
+        <p class="tvlabel">LG 32LH604T, 2016</p>
+      </div>
+      <div class="term" id="term" aria-hidden="true"><div class="dots"><i></i><i></i><i></i></div><div id="termLines"></div></div>
+    </div>
+  </div>
+</div>
+
+<section id="plan">
+  <div class="wrap plan-row">
+    <div>
+      <h2>Pricing that fits on a sofa.</h2>
+      <p class="intro">Cloud sandboxes bill by the second. couch doesn't bill at all; whoever pays for electricity at your place does. You get one region, and you already own it.</p>
+    </div>
+    <div class="plan">
+      <h3>The living-room plan</h3>
+      <div class="price">$0<small> / hour</small></div>
+      <p class="fine">Power bill not included.</p>
+      <ul>
+        <li><span>Regions</span><span>1, your living room</span></li>
+        <li><span>CPU</span><span>2 × Cortex-A9</span></li>
+        <li><span>Memory</span><span>677 MB, shared with webOS</span></li>
+        <li><span>Running sandboxes</span><span>up to 8</span></li>
+        <li><span>Sandbox ready in</span><span>about 20 ms</span></li>
+        <li><span>Cold start</span><span>turning on the TV</span></li>
+        <li><span>Uptime</span><span>until someone wants to watch something</span></li>
+      </ul>
+      <a class="buy" href="#install">Install couch</a>
+    </div>
+  </div>
+</section>
+
+<section id="features">
+  <div class="wrap">
+    <h2>Everything an agent expects from a sandbox.</h2>
+    <p class="intro">The commands mirror what agent sandbox services offer, and they run on hardware that was built to play Netflix. All output below is real, from the TV.</p>
+    <div class="cmds">
+      <div class="c">
+        <h3>Create and run</h3>
+        <p>A fresh Alpine Linux with Python 3, isolated and memory-capped.</p>
+<pre><span class="p">couch new</span>
+<span class="o">sandbox popcorn ready in 18ms · 128 MB ram · 64 MB disk · region living-room</span>
+popcorn
+<span class="p">couch exec popcorn -- python3 -c "print('hi')"</span>
+hi</pre>
+      </div>
+      <div class="c">
+        <h3>Fork</h3>
+        <p>Copy a sandbox's files into a new one, held still while it's copied.</p>
+<pre><span class="p">couch fork api</span>
+<span class="o">forked api → api-2 in 26ms</span>
+api-2
+<span class="p">couch exec api-2 -- python3 app/main.py</span>
+v1</pre>
+      </div>
+      <div class="c">
+        <h3>Snapshot</h3>
+        <p>Save a sandbox to the TV's storage and start new ones from it.</p>
+<pre><span class="p">couch snapshot api baseline</span>
+<span class="o">snapshot baseline saved (12 KB). start from it: couch new --from baseline</span>
+<span class="p">couch new --from baseline --name tests</span>
+<span class="o">sandbox tests made from baseline, in 27ms · 128 MB ram · 64 MB disk · region living-room</span>
+tests</pre>
+      </div>
+      <div class="c">
+        <h3>Stop and resume</h3>
+        <p>Free a sandbox's RAM and bring it back later, even after the TV restarts.</p>
+<pre><span class="p">couch stop api</span>
+<span class="o">api stopped, 12 KB saved on the tv</span>
+<span class="p">couch resume api</span>
+<span class="o">api idle</span></pre>
+      </div>
+      <div class="c">
+        <h3>Install packages</h3>
+        <p>Sandboxes have no root, so couch runs Alpine's apk for them, into that one sandbox.</p>
+<pre><span class="p">couch apk api add git jq</span>
+(13/13) Installing jq (1.8.2-r0)
+OK: 58.4 MiB in 45 packages
+<span class="p">couch exec api -- git --version</span>
+git version 2.56.1</pre>
+      </div>
+      <div class="c">
+        <h3>Serve</h3>
+        <p>Run a server in a sandbox and open it from any device on your network.</p>
+<pre><span class="p">couch exec app --detach -- python3 srv.py</span>
+started pid 7864, output in /tmp/detached-1797781913.log
+<span class="p">couch host app 8765</span>
+<span class="o">http://192.168.0.50:8765</span></pre>
+      </div>
+      <div class="c wide">
+        <h3>Give it to your agent</h3>
+        <p>Any agent that can run a shell command can use couch.</p>
+<pre><span class="p">claude --allowedTools "Bash(couch:*)" \
+  "spin up 3 sandboxes and benchmark
+   three prime counters, one per box"</span></pre>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="how">
+  <div class="wrap">
+    <div class="real">
+      <figure>
+        <img src="assets/tv.jpg" alt="The couch dashboard on the TV: three sandboxes as cushions on a sofa, one stopped, one idle, one running, with a feed of fork, snapshot and stop events above" loading="lazy" width="960" height="540">
+        <figcaption>A screenshot from the TV, not a mockup.</figcaption>
+      </figure>
+      <div>
+        <h2>How a TV runs sandboxes.</h2>
+        <ul class="facts">
+          <li><strong>A shared base.</strong> One read-only Alpine Linux with Python, about 50 MB, used by every sandbox.</li>
+          <li><strong>Changes in RAM.</strong> Each sandbox writes to its own capped RAM disk, layered on top of the base with overlayfs.</li>
+          <li><strong>Walls.</strong> chroot, a separate unprivileged user per sandbox, and cgroups for memory, CPU and freezing.</li>
+          <li><strong>A daemon and a CLI.</strong> couchd is a single Go binary on the TV. The couch CLI talks to it over your network with a token.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="limits">
+  <div class="wrap">
+    <h2>What it isn't.</h2>
+    <p class="intro">couch is real software running on a real TV, but a TV is not a data centre. These limits come from what TV kernels support.</p>
+    <div class="honest">
+      <div><h3>Not a VM</h3><p>TV chips have no hardware virtualisation. Sandboxes are isolated processes, not virtual machines.</p></div>
+      <div><h3>Shared network</h3><p>Code in a sandbox can reach your home network and the internet. Only run your own agents and code.</p></div>
+      <div><h3>No root inside</h3><p>Sandboxes don't get root. <code>couch apk</code> installs Alpine packages for them, without install scripts.</p></div>
+      <div><h3>RAM is the limit</h3><p>Running sandboxes live in memory. Stop the ones you want to keep before the TV turns off.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="install">
+  <div class="wrap">
+    <h2>Install it in two minutes.</h2>
+    <p class="intro">You need an LG webOS TV rooted with Homebrew Channel, which gives you root SSH, and about 80 MB free on the TV.</p>
+    <div class="steps">
+      <div class="step"><div>
+        <h3>Install couch on the TV</h3>
+        <p>Over root SSH. The installer checks your TV, downloads Alpine, installs Python and starts couch.</p>
+        <pre><span class="p">ssh root@&lt;tv-ip&gt;</span>
+<span class="p">curl -fsSL https://raw.githubusercontent.com/mdmohsin7/couch/main/install.sh | sh</span></pre>
+      </div></div>
+      <div class="step"><div>
+        <h3>Install the CLI on your computer</h3>
+        <p>macOS, Linux and Windows builds are on the releases page.</p>
+        <pre><span class="p">curl -fsSL https://raw.githubusercontent.com/mdmohsin7/couch/main/install-cli.sh | sh</span></pre>
+      </div></div>
+      <div class="step"><div>
+        <h3>Connect and sit down</h3>
+        <p>couch reads the TV's token over SSH once. Open the couch app on the TV to watch.</p>
+        <pre><span class="p">couch connect &lt;tv-ip&gt;</span>
+<span class="p">couch new</span></pre>
+      </div></div>
+    </div>
+    <p class="compat">Tested on an LG 32LH604T (2016, webOS 3). Community kernel configs suggest other generations work too, and TVs without overlayfs fall back to a slower mode. If you try another model, <a href="https://github.com/mdmohsin7/couch/issues">open an issue</a> with your <code>couch status</code>. To remove couch, run <code>/home/root/couch/couch.sh uninstall</code> on the TV.</p>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>couch is open source under the MIT license.</span>
+    <a href="https://github.com/mdmohsin7/couch">github.com/mdmohsin7/couch</a>
+  </div>
+</footer>
+
+<script>
+(function () {
+  // copy buttons
+  document.querySelectorAll('[data-copy]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      navigator.clipboard.writeText(document.getElementById(b.dataset.copy).textContent).then(function () {
+        b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy'; }, 1600);
+      });
+    });
+  });
+
+  // scale the 1280x720 TV UI to the screen
+  var ui = document.getElementById('ui'), screen = document.getElementById('screen');
+  function fit() { ui.style.transform = 'scale(' + screen.clientWidth / 1280 + ')'; }
+  new ResizeObserver(fit).observe(screen); fit();
+
+  var lines = document.getElementById('termLines'), feed = document.getElementById('feed'),
+      cushions = document.getElementById('cushions'), empty = document.getElementById('empty');
+  var boxes = {};
+  var reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function line(cls, text) {
+    var d = document.createElement('div'); d.className = 'l ' + cls; d.textContent = text; lines.appendChild(d);
+    while (lines.children.length > 7) lines.removeChild(lines.firstChild);
+    return d;
+  }
+  function feedLine(box, cls, text) {
+    var d = document.createElement('div'); d.className = 'fl ' + cls;
+    d.innerHTML = '<b></b><span></span>'; d.firstChild.textContent = box; d.lastChild.textContent = text;
+    feed.appendChild(d);
+    while (feed.children.length > 9) feed.removeChild(feed.firstChild);
+  }
+  function setCount() {
+    var n = Object.keys(boxes).length;
+    document.getElementById('mBoxes').textContent = n; empty.style.display = n ? 'none' : 'block';
+  }
+  function cushion(name, mem) {
+    var c = document.createElement('div'); c.className = 'cu idle drop';
+    c.innerHTML = '<div class="nm"></div><div class="st"><i></i><span>idle</span></div><div class="bar"><i></i></div><div class="mem"></div>';
+    c.querySelector('.nm').textContent = name; c.querySelector('.mem').textContent = mem + ' / 128 MB';
+    cushions.appendChild(c); boxes[name] = c; setCount();
+    setTimeout(function () { c.classList.remove('drop'); }, 650);
+  }
+  function state(name, st, label, mem, bar) {
+    var c = boxes[name]; if (!c) return;
+    c.className = 'cu ' + st; c.querySelector('.st span').textContent = label || st;
+    if (mem) c.querySelector('.mem').textContent = mem;
+    if (bar != null) c.querySelector('.bar i').style.width = bar + '%';
+  }
+  function cpu(v) { document.getElementById('mCpu').innerHTML = v + '<small>%</small>'; }
+
+  // [delay before, action]
+  var script = [
+    [600,  function () { return type('couch new --name api'); }],
+    [300,  function () { line('dim', 'sandbox api ready in 18ms · 128 MB ram'); cushion('api', '0.4'); feedLine('api', 'sys', 'up in 18ms'); }],
+    [900,  function () { return type('couch exec api -- python3 app/main.py'); }],
+    [200,  function () { state('api', 'running', 'running · 41%', '6.2 / 128 MB', 9); cpu(48); feedLine('api', 'fc', 'python3 app/main.py'); }],
+    [1100, function () { line('', 'serving on :8000 · v1'); feedLine('api', '', 'serving on :8000 · v1'); state('api', 'idle', 'idle', null, 6); cpu(11); }],
+    [900,  function () { return type('couch fork api'); }],
+    [250,  function () { line('dim', 'forked api → api-2 in 26ms'); cushion('api-2', '0.4'); feedLine('api-2', 'sys', 'forked from api in 26ms'); }],
+    [900,  function () { return type('couch snapshot api baseline'); }],
+    [250,  function () { line('dim', 'snapshot baseline saved (12 KB)'); feedLine('api', 'sys', 'snapshot baseline saved, 12 KB'); }],
+    [800,  function () { return type('couch new --from baseline --name tests'); }],
+    [250,  function () { line('dim', 'sandbox tests made from baseline, in 27ms'); cushion('tests', '0.4'); feedLine('tests', 'sys', 'restored from snapshot baseline in 27ms'); }],
+    [700,  function () { return type('couch exec tests -- python3 -m unittest -q'); }],
+    [200,  function () { state('tests', 'running', 'running · 87%', '24 / 128 MB', 19); cpu(92); feedLine('tests', 'fc', 'python3 -m unittest -q'); }],
+    [1500, function () { line('', 'Ran 12 tests in 3.1s  OK'); feedLine('tests', '', 'Ran 12 tests in 3.1s  OK'); state('tests', 'idle', 'idle', null, 8); cpu(14); }],
+    [900,  function () { return type('couch stop api'); }],
+    [250,  function () { line('dim', 'api stopped, 12 KB saved on the tv'); state('api', 'stopped', 'stopped', '12 KB saved on the tv', 0); feedLine('api', 'sys', 'stopped, saved 12 KB in 131ms'); }],
+    [3200, function () { return type('couch rm --all'); }],
+    [300,  function () {
+      Object.keys(boxes).forEach(function (n) { boxes[n].style.opacity = 0; });
+      line('dim', 'deleted api, api-2, tests');
+      setTimeout(function () { cushions.innerHTML = ''; boxes = {}; setCount(); }, 450);
+    }],
+    [1800, function () { lines.innerHTML = ''; feed.innerHTML = ''; }]
+  ];
+
+  var caret = document.createElement('span'); caret.className = 'caret';
+  function type(text) {
+    return new Promise(function (done) {
+      var d = line('in', ''); d.appendChild(caret); var i = 0;
+      (function step() {
+        if (i < text.length) { d.insertBefore(document.createTextNode(text[i++]), caret); setTimeout(step, 28 + Math.random() * 40); }
+        else { setTimeout(function () { if (caret.parentNode) caret.parentNode.removeChild(caret); done(); }, 220); }
+      })();
+    });
+  }
+  function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+  if (reduced) { // a still frame instead of the loop
+    line('in', 'couch new --name api'); line('dim', 'sandbox api ready in 18ms'); cushion('api', '0.4');
+    line('in', 'couch fork api'); line('dim', 'forked api → api-2 in 26ms'); cushion('api-2', '0.4');
+    line('in', 'couch stop api'); line('dim', 'api stopped, 12 KB saved on the tv');
+    state('api', 'stopped', 'stopped', '12 KB saved on the tv', 0);
+    feedLine('api', 'sys', 'up in 18ms'); feedLine('api-2', 'sys', 'forked from api in 26ms'); feedLine('api', 'sys', 'stopped, saved 12 KB');
+    return;
+  }
+  var visible = true;
+  new IntersectionObserver(function (e) { visible = e[0].isIntersecting; }).observe(screen);
+  (async function run() {
+    for (;;) {
+      for (var k = 0; k < script.length; k++) {
+        await wait(script[k][0]);
+        while (!visible || document.hidden) await wait(400);
+        await script[k][1]();
+      }
+    }
+  })();
+})();
+</script>
+</body>
+</html>
